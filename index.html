@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>中心论坛</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = { theme: { extend: { fontFamily: { 'space': ['"Space Grotesk"','sans-serif'], 'geist': ['"Geist"','sans-serif'] }}}}
+  </script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{background:#03040B;color:#fff;font-family:'Geist',sans-serif}
+    ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:rgba(255,255,255,0.02)}::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:3px}
+    @keyframes fadeInUp{from{opacity:0;transform:translateY(20px);filter:blur(4px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+    .anim-in{animation:fadeInUp .8s cubic-bezier(.16,1,.3,1) forwards;opacity:0}
+    .anim-d1{animation-delay:.1s}.anim-d2{animation-delay:.2s}.anim-d3{animation-delay:.3s}.anim-d4{animation-delay:.4s}
+    @keyframes beam-drop{0%{transform:translateY(-100%)}100%{transform:translateY(500%)}}
+    .beam{animation:beam-drop 5s cubic-bezier(.4,0,.2,1) infinite}
+    @keyframes pulse-glow{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:.8;transform:scale(1.05)}}
+    .pulse-glow{animation:pulse-glow 3s ease-in-out infinite}
+    @keyframes spin-slow{to{transform:rotate(360deg)}}
+    .spin-slow{animation:spin-slow 1.5s linear infinite}
+    .glass{background:rgba(255,255,255,.02);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.05);box-shadow:0 4px 30px rgba(0,0,0,.2)}
+    .glass-hover:hover{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+    .text-gradient{background:linear-gradient(to right,#60A5FA,#2DD4BF);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .btn-glow{background:#fff;color:#000;box-shadow:0 0 20px rgba(255,255,255,.15);transition:all .3s}
+    .btn-glow:hover{transform:scale(1.05);box-shadow:0 0 30px rgba(255,255,255,.3)}
+    .btn-glow:disabled{opacity:.5;transform:none;cursor:not-allowed}
+    .modal-overlay{background:rgba(3,4,11,.85);backdrop-filter:blur(8px)}
+    .tag-chip{background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.2);color:#60A5FA;transition:all .2s}
+    .tag-chip:hover{background:rgba(59,130,246,.2);border-color:rgba(59,130,246,.4)}
+    .post-row{transition:all .2s}.post-row:hover{background:rgba(255,255,255,.02)}
+    textarea:focus,input:focus,select:focus{outline:none;border-color:rgba(59,130,246,.5)!important;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+    .reply-card{border-left:2px solid rgba(59,130,246,.3)}
+    .category-btn{transition:all .2s}.category-btn.active{background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.3);color:#60A5FA}
+    .like-btn.liked{color:#fb7185}.like-btn.liked iconify-icon{color:#fb7185}
+    .toast{animation:fadeInUp .4s cubic-bezier(.16,1,.3,1) forwards}
+    .toast-exit{animation:fadeOutDown .3s ease-in forwards}
+    @keyframes fadeOutDown{to{opacity:0;transform:translateY(10px)}}
+    .input-field{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);transition:all .2s}
+    .input-field:focus{border-color:rgba(59,130,246,.4)!important;box-shadow:0 0 0 3px rgba(59,130,246,.08)}
+    @keyframes skeleton-pulse{0%,100%{opacity:.3}50%{opacity:.6}}
+    .skeleton{animation:skeleton-pulse 1.5s ease-in-out infinite;background:rgba(255,255,255,.04);border-radius:8px}
+    .no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+  </style>
+</head>
+<body class="min-h-screen">
+
+<!-- Background -->
+<div class="fixed inset-0 pointer-events-none overflow-hidden">
+  <div class="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full pulse-glow" style="background:radial-gradient(circle,rgba(59,130,246,.08) 0%,transparent 70%)"></div>
+  <div class="absolute top-0 left-1/4 w-[1px] h-full overflow-hidden opacity-20"><div class="w-full h-32 beam" style="background:linear-gradient(to bottom,transparent,#3b82f6,transparent)"></div></div>
+  <div class="absolute top-0 right-1/3 w-[1px] h-full overflow-hidden opacity-10"><div class="w-full h-32 beam" style="background:linear-gradient(to bottom,transparent,#60A5FA,transparent);animation-delay:2s"></div></div>
+</div>
+
+<!-- ===== SETUP VIEW ===== -->
+<div id="setupView" class="relative z-10 min-h-screen flex items-center justify-center px-4">
+  <div class="w-full max-w-md anim-in">
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4" style="background:linear-gradient(135deg,rgba(59,130,246,.15),rgba(139,92,246,.15));border:1px solid rgba(59,130,246,.15);">
+        <iconify-icon icon="mdi:github" class="text-3xl text-white/70"></iconify-icon>
+      </div>
+      <h1 class="font-space font-light text-3xl md:text-4xl tracking-tighter mb-2">
+        连接 <span class="text-gradient">GitHub</span>
+      </h1>
+      <p class="text-white/40 text-sm leading-relaxed">将 GitHub 仓库作为论坛数据库<br>每个 Issue 是一篇帖子，每条 Comment 是一个回复</p>
+    </div>
+
+    <div class="glass rounded-2xl p-6 md:p-8 space-y-4" style="box-shadow:0 25px 50px -12px rgba(0,0,0,.5)">
+      <div>
+        <label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">GitHub 用户名</label>
+        <input type="text" id="cfgOwner" placeholder="如 your-username" class="input-field w-full rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20">
+      </div>
+      <div>
+        <label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">仓库名称</label>
+        <div class="flex gap-2">
+          <input type="text" id="cfgRepo" placeholder="如 forum-data" class="input-field flex-1 rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20">
+          <a href="https://github.com/new" target="_blank" class="flex-shrink-0 w-10 h-10 rounded-xl border border-white/10 flex items-center justify-center hover:border-white/20 hover:bg-white/5 transition-all text-white/30 hover:text-white/60" title="创建新仓库">
+            <iconify-icon icon="solar:add-circle-linear" class="text-lg"></iconify-icon>
+          </a>
+        </div>
+      </div>
+      <div>
+        <label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">Personal Access Token</label>
+        <input type="password" id="cfgToken" placeholder="ghp_xxxxxxxxxxxx" class="input-field w-full rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20 font-mono">
+        <p class="text-[10px] text-white/20 mt-1.5 flex items-start gap-1">
+          <iconify-icon icon="solar:info-circle-linear" class="text-xs mt-0.5 flex-shrink-0"></iconify-icon>
+          <span>前往 <a href="https://github.com/settings/tokens/new?description=nightforum&scopes=public_repo" target="_blank" class="text-blue-400/60 hover:text-blue-400 underline underline-offset-2">生成 Token</a>，勾选 <code class="px-1 py-0.5 rounded bg-white/[0.06] text-[10px]">public_repo</code> 权限即可</span>
+        </p>
+      </div>
+
+      <div id="setupError" class="hidden text-xs text-red-400/80 bg-red-400/5 border border-red-400/10 rounded-lg px-3 py-2"></div>
+
+      <button onclick="doSetup()" id="setupBtn" class="btn-glow w-full py-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 mt-2">
+        <iconify-icon icon="solar:link-round-bold" class="text-sm"></iconify-icon>
+        连接仓库
+      </button>
+
+      <div class="border-t border-white/[0.04] pt-4">
+        <label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">你的昵称（可选）</label>
+        <input type="text" id="cfgNickname" placeholder="在论坛中显示的名称" class="input-field w-full rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20">
+      </div>
+    </div>
+
+    <p class="text-center text-[10px] text-white/10 mt-6">Token 仅存储在浏览器本地，不会发送到第三方服务器</p>
+  </div>
+</div>
+
+<!-- ===== LOADING VIEW ===== -->
+<div id="loadingView" class="hidden fixed inset-0 z-50 flex items-center justify-center">
+  <div class="text-center">
+    <iconify-icon icon="solar:refresh-circle-bold" class="text-3xl text-blue-400/40 spin-slow"></iconify-icon>
+    <p class="text-xs text-white/30 mt-3" id="loadingText">正在连接 GitHub...</p>
+  </div>
+</div>
+
+<!-- ===== NAV ===== -->
+<nav id="mainNav" class="hidden fixed top-4 md:top-6 left-1/2 -translate-x-1/2 w-[95%] md:w-[92%] max-w-5xl z-40">
+  <div class="glass rounded-full px-4 md:px-6 py-3 flex items-center justify-between" style="box-shadow:0 25px 50px -12px rgba(0,0,0,.5)">
+    <a href="#" onclick="showHome();return false" class="flex items-center gap-2 group">
+      <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6);box-shadow:0 0 12px rgba(59,130,246,.5)">
+        <iconify-icon icon="solar:chat-round-dots-bold" class="text-white text-sm"></iconify-icon>
+      </div>
+      <span class="font-space font-semibold text-sm tracking-tight hidden sm:block">NIGHTFORUM</span>
+    </a>
+    <div class="hidden md:flex items-center gap-1">
+      <button onclick="showHome()" class="px-3 py-1.5 rounded-full text-xs font-medium text-white/50 hover:text-white hover:bg-white/5 transition-colors">首页</button>
+      <button onclick="filterCategory('all')" class="px-3 py-1.5 rounded-full text-xs font-medium text-white/50 hover:text-white hover:bg-white/5 transition-colors">全部</button>
+      <button onclick="filterCategory('tech')" class="px-3 py-1.5 rounded-full text-xs font-medium text-white/50 hover:text-white hover:bg-white/5 transition-colors">技术</button>
+      <button onclick="filterCategory('life')" class="px-3 py-1.5 rounded-full text-xs font-medium text-white/50 hover:text-white hover:bg-white/5 transition-colors">生活</button>
+      <button onclick="filterCategory('creative')" class="px-3 py-1.5 rounded-full text-xs font-medium text-white/50 hover:text-white hover:bg-white/5 transition-colors">创意</button>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="refreshPosts()" class="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center hover:border-white/20 hover:bg-white/5 transition-all text-white/30 hover:text-white/60" title="刷新">
+        <iconify-icon icon="solar:refresh-linear" class="text-sm"></iconify-icon>
+      </button>
+      <button onclick="openNewPost()" class="btn-glow px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5">
+        <iconify-icon icon="solar:pen-new-round-bold" class="text-sm"></iconify-icon>
+        <span class="hidden sm:inline">发帖</span>
+      </button>
+      <button onclick="openSettings()" id="userAvatarBtn" class="w-8 h-8 rounded-full border border-white/10 flex items-center justify-center hover:border-white/20 transition-colors bg-white/5">
+        <iconify-icon icon="solar:user-bold" class="text-white/40 text-sm"></iconify-icon>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- ===== MAIN CONTENT ===== -->
+<main id="mainContent" class="hidden relative z-10 max-w-6xl mx-auto px-4 pt-28 md:pt-36 pb-20">
+
+  <!-- Home -->
+  <div id="homeView">
+    <div class="text-center mb-12 anim-in anim-d1">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 bg-white/[0.02] text-[10px] font-medium uppercase tracking-wider text-white/40 mb-6">
+        <span class="w-1.5 h-1.5 rounded-full bg-green-400" style="box-shadow:0 0 8px rgba(74,222,128,.8)"></span>
+        GitHub 驱动
+      </div>
+      <h1 class="font-space font-light text-4xl md:text-6xl lg:text-7xl tracking-tighter leading-[.95] mb-4">
+        夜间<span class="text-gradient">论坛</span>
+      </h1>
+      <p class="text-white/40 text-sm md:text-base max-w-md mx-auto leading-relaxed">
+        数据存储在你的 GitHub 仓库中，随时随地可访问
+      </p>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-3 gap-3 max-w-lg mx-auto mb-12 anim-in anim-d2">
+      <div class="glass rounded-xl p-4 text-center"><div class="font-space font-light text-2xl md:text-3xl tracking-tighter" id="statPosts">0</div><div class="text-[10px] uppercase tracking-wider text-white/30 mt-1">帖子</div></div>
+      <div class="glass rounded-xl p-4 text-center"><div class="font-space font-light text-2xl md:text-3xl tracking-tighter" id="statReplies">0</div><div class="text-[10px] uppercase tracking-wider text-white/30 mt-1">回复</div></div>
+      <div class="glass rounded-xl p-4 text-center"><div class="font-space font-light text-2xl md:text-3xl tracking-tighter" id="statLikes">0</div><div class="text-[10px] uppercase tracking-wider text-white/30 mt-1">点赞</div></div>
+    </div>
+
+    <!-- Search & Filter -->
+    <div class="mb-6 anim-in anim-d3">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="flex-1 relative">
+          <iconify-icon icon="solar:magnifer-linear" class="absolute left-3 top-1/2 -translate-y-1/2 text-white/30 text-sm"></iconify-icon>
+          <input type="text" id="searchInput" placeholder="搜索帖子..." oninput="handleSearch()" class="input-field w-full rounded-xl pl-9 pr-4 py-2.5 text-sm text-white placeholder-white/20">
+        </div>
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="filterCategory('all')" class="category-btn active px-3 py-2 rounded-xl border border-white/[0.06] text-xs font-medium text-white/50 whitespace-nowrap" data-cat="all">全部</button>
+          <button onclick="filterCategory('tech')" class="category-btn px-3 py-2 rounded-xl border border-white/[0.06] text-xs font-medium text-white/50 whitespace-nowrap" data-cat="tech"><iconify-icon icon="solar:code-bold" class="mr-1"></iconify-icon>技术</button>
+          <button onclick="filterCategory('life')" class="category-btn px-3 py-2 rounded-xl border border-white/[0.06] text-xs font-medium text-white/50 whitespace-nowrap" data-cat="life"><iconify-icon icon="solar:heart-bold" class="mr-1"></iconify-icon>生活</button>
+          <button onclick="filterCategory('creative')" class="category-btn px-3 py-2 rounded-xl border border-white/[0.06] text-xs font-medium text-white/50 whitespace-nowrap" data-cat="creative"><iconify-icon icon="solar:pallete-2-bold" class="mr-1"></iconify-icon>创意</button>
+          <button onclick="filterCategory('question')" class="category-btn px-3 py-2 rounded-xl border border-white/[0.06] text-xs font-medium text-white/50 whitespace-nowrap" data-cat="question"><iconify-icon icon="solar:question-circle-bold" class="mr-1"></iconify-icon>提问</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Posts -->
+    <div class="anim-in anim-d4">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-white/30">最新讨论</h2>
+        <select id="sortSelect" onchange="handleSearch()" class="bg-white/[0.03] border border-white/[0.06] rounded-lg px-2 py-1 text-xs text-white/50 cursor-pointer">
+          <option value="newest">最新发布</option>
+          <option value="active">最多回复</option>
+          <option value="popular">最多点赞</option>
+        </select>
+      </div>
+      <div id="postsList"></div>
+      <div id="postsSkeleton" class="space-y-2">
+        <div class="skeleton h-20 rounded-xl"></div><div class="skeleton h-20 rounded-xl"></div><div class="skeleton h-20 rounded-xl"></div><div class="skeleton h-20 rounded-xl"></div>
+      </div>
+      <div id="emptyState" class="hidden text-center py-20"><iconify-icon icon="solar:chat-round-dots-linear" style="font-size:64px;color:rgba(255,255,255,.08)"></iconify-icon><p class="text-white/20 text-sm mt-4">还没有帖子，来发表第一个话题吧</p></div>
+      <div id="noResults" class="hidden text-center py-20"><iconify-icon icon="solar:magnifer-linear" style="font-size:64px;color:rgba(255,255,255,.08)"></iconify-icon><p class="text-white/20 text-sm mt-4">没有找到匹配的帖子</p></div>
+    </div>
+  </div>
+
+  <!-- Post Detail -->
+  <div id="postView" class="hidden">
+    <button onclick="showHome()" class="inline-flex items-center gap-1.5 text-xs text-white/40 hover:text-white/70 transition-colors mb-6"><iconify-icon icon="solar:arrow-left-linear" class="text-sm"></iconify-icon>返回列表</button>
+    <div id="postDetail"></div>
+  </div>
+</main>
+
+<!-- ===== NEW POST MODAL ===== -->
+<div id="newPostModal" class="fixed inset-0 z-[100] hidden">
+  <div class="modal-overlay absolute inset-0" onclick="closeNewPost()"></div>
+  <div class="relative z-10 flex items-start justify-center min-h-screen pt-20 px-4 pb-8">
+    <div class="w-full max-w-2xl glass rounded-2xl p-6 md:p-8 anim-in" style="box-shadow:0 25px 50px -12px rgba(0,0,0,.5)">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="font-space font-semibold text-lg tracking-tight">发布新话题</h2>
+        <button onclick="closeNewPost()" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/5 transition-colors text-white/40 hover:text-white/70"><iconify-icon icon="solar:close-circle-linear" class="text-lg"></iconify-icon></button>
+      </div>
+      <div class="space-y-4">
+        <div><label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">标题</label><input type="text" id="postTitle" placeholder="输入话题标题..." maxlength="100" class="input-field w-full rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">分类</label><select id="postCategory" class="input-field w-full rounded-xl px-4 py-2.5 text-sm text-white/70 cursor-pointer appearance-none"><option value="tech">技术</option><option value="life">生活</option><option value="creative">创意</option><option value="question">提问</option></select></div>
+          <div><label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">标签（逗号分隔）</label><input type="text" id="postTags" placeholder="如: JS, CSS" class="input-field w-full rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20"></div>
+        </div>
+        <div><label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">内容</label><textarea id="postContent" rows="8" placeholder="写下你的想法..." oninput="document.getElementById('charCount').textContent=this.value.length+' 字'" class="input-field w-full rounded-xl px-4 py-3 text-sm text-white placeholder-white/20 resize-none leading-relaxed"></textarea></div>
+        <div class="flex items-center justify-between pt-2">
+          <p class="text-[10px] text-white/20" id="charCount">0 字</p>
+          <button onclick="submitPost()" id="submitPostBtn" class="btn-glow px-6 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2"><iconify-icon icon="solar:arrow-up-bold" class="text-sm"></iconify-icon>发布话题</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS MODAL ===== -->
+<div id="settingsModal" class="fixed inset-0 z-[100] hidden">
+  <div class="modal-overlay absolute inset-0" onclick="closeSettings()"></div>
+  <div class="relative z-10 flex items-center justify-center min-h-screen px-4">
+    <div class="w-full max-w-sm glass rounded-2xl p-6 md:p-8 anim-in" style="box-shadow:0 25px 50px -12px rgba(0,0,0,.5)">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="font-space font-semibold text-lg tracking-tight">设置</h2>
+        <button onclick="closeSettings()" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-white/5 transition-colors text-white/40 hover:text-white/70"><iconify-icon icon="solar:close-circle-linear" class="text-lg"></iconify-icon></button>
+      </div>
+      <div class="space-y-4">
+        <div class="flex justify-center"><div id="avatarPreview" class="w-16 h-16 rounded-full border-2 border-white/10 flex items-center justify-center" style="background:linear-gradient(135deg,rgba(59,130,246,.2),rgba(139,92,246,.2))"><iconify-icon icon="solar:user-bold" class="text-xl text-white/30"></iconify-icon></div></div>
+        <div><label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">昵称</label><input type="text" id="setNickname" placeholder="设置你的昵称" maxlength="20" class="input-field w-full rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20"></div>
+        <div><label class="block text-[10px] uppercase tracking-wider text-white/30 mb-1.5">个性签名</label><input type="text" id="setBio" placeholder="一句话介绍自己" maxlength="60" class="input-field w-full rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/20"></div>
+        <button onclick="saveSettings()" class="btn-glow w-full py-2.5 rounded-xl text-xs font-semibold mt-2">保存设置</button>
+        <div class="border-t border-white/[0.04] pt-4 space-y-2">
+          <div class="text-[10px] text-white/15 flex items-center gap-1"><iconify-icon icon="mdi:github" class="text-xs"></iconify-icon>仓库：<span id="setRepoInfo" class="text-white/30">—</span></div>
+          <button onclick="disconnectGithub()" class="w-full py-2 rounded-xl text-xs text-red-400/60 hover:text-red-400 hover:bg-red-400/5 transition-all border border-red-400/10 hover:border-red-400/20"><iconify-icon icon="solar:link-broken-linear" class="mr-1"></iconify-icon>断开 GitHub 连接</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toastContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] flex flex-col items-center gap-2"></div>
+
+<!-- Footer -->
+<footer id="mainFooter" class="hidden relative z-10 border-t border-white/[0.03]">
+  <div class="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div class="flex items-center gap-2 text-white/20 text-xs"><div class="w-5 h-5 rounded flex items-center justify-center" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6)"><iconify-icon icon="solar:chat-round-dots-bold" class="text-white text-[10px]"></iconify-icon></div><span>NIGHTFORUM</span><span class="text-white/10">·</span><span id="footerRepo" class="text-blue-400/40">GitHub</span></div>
+    <div class="text-white/15 text-[10px] tracking-wider">数据持久化于 GitHub Issues</div>
+  </div>
+</footer>
+
+<script>
+// ========== GitHub API Module ==========
+const API = {
+  config: null,
+
+  loadConfig() {
+    try { this.config = JSON.parse(localStorage.getItem('nf_github')); return !!this.config; }
+    catch { return false; }
+  },
+
+  saveConfig(c) { this.config = c; localStorage.setItem('nf_github', JSON.stringify(c)); },
+
+  clearConfig() { this.config = null; localStorage.removeItem('nf_github'); },
+
+  headers() {
+    return {
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      ...(this.config?.token ? { 'Authorization': `Bearer ${this.config.token}` } : {}),
+    };
+  },
+
+  async req(endpoint, opts = {}) {
+    const url = `https://api.github.com${endpoint}`;
+    const res = await fetch(url, { ...opts, headers: { ...this.headers(), ...(opts.headers || {}) } });
+    if (res.status === 401) throw new Error('TOKEN_INVALID');
+    if (res.status === 404) throw new Error('NOT_FOUND');
+    if (res.status === 403) { const d = await res.json().catch(() => ({})); throw new Error(d.message?.includes('rate limit') ? 'RATE_LIMIT' : 'FORBIDDEN'); }
+    if (res.status === 422) throw new Error('UNPROCESSABLE');
+    if (!res.ok) throw new Error(`HTTP_${res.status}`);
+    const ct = res.headers.get('content-type');
+    if (ct && ct.includes('json')) return res.json();
+    return null;
+  },
+
+  async testConnection() { return this.req(`/repos/${this.config.owner}/${this.config.repo}`); },
+
+  async initLabels() {
+    const labels = [
+      { name: 'forum', color: '3B82F6', description: '论坛帖子' },
+      { name: 'forum-tech', color: '2563EB', description: '技术讨论' },
+      { name: 'forum-life', color: 'EC4899', description: '生活话题' },
+      { name: 'forum-creative', color: '8B5CF6', description: '创意分享' },
+      { name: 'forum-question', color: 'F59E0B', description: '问题求助' },
+    ];
+    for (const l of labels) {
+      try { await this.req(`/repos/${this.config.owner}/${this.config.repo}/labels`, { method: 'POST', body: JSON.stringify(l) }); }
+      catch (e) { /* label exists → 422, ignore */ }
+    }
+  },
+
+  async listPosts() {
+    const data = await this.req(`/repos/${this.config.owner}/${this.config.repo}/issues?labels=forum&state=open&sort=created&direction=desc&per_page=100`);
+    return data.filter(i => !i.pull_request).map(this.parseIssue);
+  },
+
+  async getPost(num) {
+    const data = await this.req(`/repos/${this.config.owner}/${this.config.repo}/issues/${num}`);
+    return this.parseIssue(data);
+  },
+
+  async getReplies(num) {
+    const data = await this.req(`/repos/${this.config.owner}/${this.config.repo}/issues/${num}/comments`);
+    return data.map(this.parseComment);
+  },
+
+  async createPost(post) {
+    const body = JSON.stringify({ content: post.content, category: post.category, tags: post.tags, author: post.author, authorBio: post.authorBio, createdAt: post.createdAt, likes: 0, likedBy: [] });
+    const data = await this.req(`/repos/${this.config.owner}/${this.config.repo}/issues`, {
+      method: 'POST', body: JSON.stringify({ title: post.title, body, labels: ['forum', `forum-${post.category}`] })
+    });
+    return this.parseIssue(data);
+  },
+
+  async createReply(issueNum, reply) {
+    const body = JSON.stringify({ content: reply.content, author: reply.author, createdAt: reply.createdAt, likes: 0, likedBy: [] });
+    const data = await this.req(`/repos/${this.config.owner}/${this.config.repo}/issues/${issueNum}/comments`, {
+      method: 'POST', body: JSON.stringify({ body })
+    });
+    return this.parseComment(data);
+  },
+
+  async updatePost(num, metadata) {
+    await this.req(`/repos/${this.config.owner}/${this.config.repo}/issues/${num}`, {
+      method: 'PATCH', body: JSON.stringify({ body: JSON.stringify(metadata), labels: ['forum', `forum-${metadata.category}`] })
+    });
+  },
+
+  async updateReply(cid, metadata) {
+    await this.req(`/repos/${this.config.owner}/${this.config.repo}/issues/comments/${cid}`, {
+      method: 'PATCH', body: JSON.stringify({ body: JSON.stringify(metadata) })
+    });
+  },
+
+  async closePost(num) {
+    await this.req(`/repos/${this.config.owner}/${this.config.repo}/issues/${num}`, {
+      method: 'PATCH', body: JSON.stringify({ state: 'closed' })
+    });
+  },
+
+  parseIssue(issue) {
+    let m = { content: '', category: 'tech', tags: [], author: '匿名', authorBio: '', createdAt: 0, likes: 0, likedBy: [] };
+    try { m = { ...m, ...JSON.parse(issue.body) }; } catch {}
+    return { id: String(issue.number), number: issue.number, title: issue.title, ...m, createdAt: m.createdAt || new Date(issue.created_at).getTime(), commentCount: issue.comments };
+  },
+
+  parseComment(c) {
+    let m = { content: '', author: '匿名', createdAt: 0, likes: 0, likedBy: [] };
+    try { m = { ...m, ...JSON.parse(c.body) }; } catch {}
+    return { id: String(c.id), commentId: c.id, ...m, createdAt: m.createdAt || new Date(c.created_at).getTime() };
+  },
+};
+
+// ========== Cache ==========
+const Cache = {
+  posts: null,
+  postDetail: {},
+  expire: 120000, // 2 min
+
+  getPosts() {
+    if (this.posts && Date.now() - this.posts.ts < this.expire) return this.posts.data;
+    return null;
+  },
+  setPosts(data) { this.posts = { data, ts: Date.now() }; },
+  clearPosts() { this.posts = null; },
+
+  getDetail(num) {
+    const e = this.postDetail[num];
+    if (e && Date.now() - e.ts < this.expire) return e.data;
+    return null;
+  },
+  setDetail(num, data) { this.postDetail[num] = { data, ts: Date.now() }; },
+  clearDetail(num) { delete this.postDetail[num]; },
+  clearAll() { this.posts = null; this.postDetail = {}; },
+};
+
+// ========== User ==========
+function getUser() {
+  try { return JSON.parse(localStorage.getItem('nf_user')) || { nickname: '匿名用户', bio: '' }; }
+  catch { return { nickname: '匿名用户', bio: '' }; }
+}
+function saveUser(u) { localStorage.setItem('nf_user', JSON.stringify(u)); }
+
+// ========== State ==========
+let currentCategory = 'all';
+let currentPostId = null;
+let postsCache = []; // in-memory for filtering/sorting without refetch
+
+const CAT_MAP = {
+  tech: { label: '技术', icon: 'solar:code-bold', color: '#3b82f6' },
+  life: { label: '生活', icon: 'solar:heart-bold', color: '#f472b6' },
+  creative: { label: '创意', icon: 'solar:pallete-2-bold', color: '#a78bfa' },
+  question: { label: '提问', icon: 'solar:question-circle-bold', color: '#fbbf24' },
+};
+
+// ========== Helpers ==========
+function escapeHtml(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function timeAgo(ts) { const d = Date.now() - ts; const m = Math.floor(d/60000); if (m<1) return '刚刚'; if (m<60) return m+' 分钟前'; const h = Math.floor(m/60); if (h<24) return h+' 小时前'; const dd = Math.floor(h/24); if (dd<30) return dd+' 天前'; const mm = Math.floor(dd/30); if (mm<12) return mm+' 个月前'; return Math.floor(mm/12)+' 年前'; }
+
+function formatContent(c) {
+  if (!c) return '';
+  let h = escapeHtml(c);
+  h = h.replace(/```([\s\S]*?)```/g, '<pre class="my-3 p-3 rounded-lg bg-white/[0.03] border border-white/[0.06] text-xs font-mono text-white/60 overflow-x-auto"><code>$1</code></pre>');
+  h = h.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-white/[0.06] text-blue-300/80 text-xs font-mono">$1</code>');
+  h = h.replace(/\*\*(.+?)\*\*/g, '<strong class="text-white/80 font-medium">$1</strong>');
+  h = h.replace(/\*(.+?)\*/g, '<em class="text-white/50">$1</em>');
+  return h;
+}
+
+// ========== Toast ==========
+function showToast(msg, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const icons = { success: 'solar:check-circle-bold', error: 'solar:close-circle-bold', info: 'solar:info-circle-bold' };
+  const colors = { success: 'text-green-400 border-green-400/20 bg-green-400/5', error: 'text-red-400 border-red-400/20 bg-red-400/5', info: 'text-blue-400 border-blue-400/20 bg-blue-400/5' };
+  const t = document.createElement('div');
+  t.className = `toast glass rounded-xl px-4 py-2.5 flex items-center gap-2 border ${colors[type]}`;
+  t.innerHTML = `<iconify-icon icon="${icons[type]}" class="text-sm"></iconify-icon><span class="text-xs font-medium">${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => { t.classList.add('toast-exit'); setTimeout(() => t.remove(), 300); }, 2500);
+}
+
+// ========== Loading ==========
+function showLoading(text) { document.getElementById('loadingText').textContent = text || '加载中...'; document.getElementById('loadingView').classList.remove('hidden'); }
+function hideLoading() { document.getElementById('loadingView').classList.add('hidden'); }
+
+// ========== Setup ==========
+async function doSetup() {
+  const owner = document.getElementById('cfgOwner').value.trim();
+  const repo = document.getElementById('cfgRepo').value.trim();
+  const token = document.getElementById('cfgToken').value.trim();
+  const nickname = document.getElementById('cfgNickname').value.trim();
+  const errEl = document.getElementById('setupError');
+  const btn = document.getElementById('setupBtn');
+
+  if (!owner || !repo || !token) { errEl.textContent = '请填写所有必填项'; errEl.classList.remove('hidden'); return; }
+  errEl.classList.add('hidden');
+  btn.disabled = true;
+  btn.innerHTML = '<iconify-icon icon="solar:refresh-circle-bold" class="text-sm spin-slow"></iconify-icon> 连接中...';
+
+  try {
+    API.saveConfig({ owner, repo, token });
+    showLoading('正在验证仓库...');
+    await API.testConnection();
+    showLoading('正在初始化标签...');
+    await API.initLabels();
+    if (nickname) saveUser({ nickname, bio: '' });
+    hideLoading();
+    enterForum();
+    showToast('连接成功！', 'success');
+  } catch (e) {
+    hideLoading();
+    btn.disabled = false;
+    btn.innerHTML = '<iconify-icon icon="solar:link-round-bold" class="text-sm"></iconify-icon> 连接仓库';
+    const msgs = {
+      TOKEN_INVALID: 'Token 无效或已过期，请检查后重试',
+      NOT_FOUND: '仓库不存在，请确认用户名和仓库名是否正确',
+      RATE_LIMIT: '请求过于频繁，请稍后重试',
+      FORBIDDEN: '没有权限访问此仓库，请检查 Token 权限',
+    };
+    errEl.textContent = msgs[e.message] || `连接失败：${e.message}`;
+    errEl.classList.remove('hidden');
+    API.clearConfig();
+  }
+}
+
+async function disconnectGithub() {
+  API.clearConfig();
+  Cache.clearAll();
+  closeSettings();
+  document.getElementById('mainNav').classList.add('hidden');
+  document.getElementById('mainContent').classList.add('hidden');
+  document.getElementById('mainFooter').classList.add('hidden');
+  document.getElementById('setupView').classList.remove('hidden');
+  document.getElementById('setupBtn').disabled = false;
+  document.getElementById('setupBtn').innerHTML = '<iconify-icon icon="solar:link-round-bold" class="text-sm"></iconify-icon> 连接仓库';
+  showToast('已断开连接', 'info');
+}
+
+// ========== Enter Forum ==========
+async function enterForum() {
+  document.getElementById('setupView').classList.add('hidden');
+  document.getElementById('mainNav').classList.remove('hidden');
+  document.getElementById('mainContent').classList.remove('hidden');
+  document.getElementById('mainFooter').classList.remove('hidden');
+  updateUserAvatar();
+
+  const { owner, repo } = API.config;
+  document.getElementById('footerRepo').innerHTML = `<a href="https://github.com/${owner}/${repo}/issues?q=label%3Aforum" target="_blank" class="hover:text-blue-400/70 transition-colors">${owner}/${repo}</a>`;
+  document.getElementById('setRepoInfo').textContent = `${owner}/${repo}`;
+
+  showHome();
+}
+
+function updateUserAvatar() {
+  const u = getUser();
+  const btn = document.getElementById('userAvatarBtn');
+  btn.innerHTML = `<span class="text-xs font-semibold text-white/60">${u.nickname.charAt(0).toUpperCase()}</span>`;
+}
+
+// ========== Render Posts List ==========
+async function loadAndRenderPosts() {
+  const skeleton = document.getElementById('postsSkeleton');
+  const list = document.getElementById('postsList');
+  skeleton.classList.remove('hidden');
+  list.innerHTML = '';
+
+  try {
+    let posts = Cache.getPosts();
+    if (!posts) {
+      posts = await API.listPosts();
+      Cache.setPosts(posts);
+    }
+    postsCache = posts;
+    renderPostsList();
+  } catch (e) {
+    skeleton.classList.add('hidden');
+    handleApiError(e);
+  }
+}
+
+function renderPostsList() {
+  const search = document.getElementById('searchInput').value.toLowerCase().trim();
+  const sort = document.getElementById('sortSelect').value;
+
+  let filtered = postsCache.filter(p => {
+    if (currentCategory !== 'all' && p.category !== currentCategory) return false;
+    if (search) return p.title.toLowerCase().includes(search) || p.content.toLowerCase().includes(search) || (p.tags && p.tags.some(t => t.toLowerCase().includes(search)));
+    return true;
+  });
+
+  if (sort === 'active') filtered.sort((a, b) => (b.commentCount || 0) - (a.commentCount || 0));
+  else if (sort === 'popular') filtered.sort((a, b) => (b.likes || 0) - (a.likes || 0));
+  else filtered.sort((a, b) => b.createdAt - a.createdAt);
+
+  document.getElementById('postsSkeleton').classList.add('hidden');
+  const list = document.getElementById('postsList');
+  const empty = document.getElementById('emptyState');
+  const noRes = document.getElementById('noResults');
+
+  if (postsCache.length === 0) { list.innerHTML = ''; empty.classList.remove('hidden'); noRes.classList.add('hidden'); updateStats(); return; }
+  empty.classList.add('hidden');
+  if (filtered.length === 0) { list.innerHTML = ''; noRes.classList.remove('hidden'); updateStats(); return; }
+  noRes.classList.add('hidden');
+
+  const me = getUser().nickname;
+  list.innerHTML = filtered.map((p, i) => {
+    const cat = CAT_MAP[p.category] || CAT_MAP.tech;
+    const liked = p.likedBy && p.likedBy.includes(me);
+    return `<div class="post-row rounded-xl px-4 md:px-5 py-4 cursor-pointer group" onclick="openPost('${p.number}')" style="animation:fadeInUp .5s cubic-bezier(.16,1,.3,1) ${i*.04}s forwards;opacity:0">
+      <div class="flex items-start gap-3 md:gap-4">
+        <div class="hidden sm:flex flex-col items-center gap-1 pt-1 min-w-[40px]">
+          <button onclick="event.stopPropagation();toggleLike(${p.number})" class="like-btn ${liked?'liked':''} flex flex-col items-center gap-0.5 hover:text-pink-400 transition-colors text-white/20">
+            <iconify-icon icon="solar:like-bold" class="text-base"></iconify-icon><span class="text-[10px]">${p.likes||0}</span>
+          </button>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium" style="background:${cat.color}15;color:${cat.color};border:1px solid ${cat.color}25"><iconify-icon icon="${cat.icon}" class="text-[10px]"></iconify-icon>${cat.label}</span>
+            ${(p.tags||[]).slice(0,3).map(t => `<span class="tag-chip px-1.5 py-0.5 rounded text-[10px]">${escapeHtml(t)}</span>`).join('')}
+          </div>
+          <h3 class="font-space font-medium text-sm md:text-base tracking-tight text-white/90 group-hover:text-white transition-colors truncate">${escapeHtml(p.title)}</h3>
+          <p class="text-white/30 text-xs mt-1 line-clamp-1 hidden sm:block">${escapeHtml(p.content.substring(0,120))}</p>
+          <div class="flex items-center gap-3 mt-2 text-[10px] text-white/20">
+            <span class="flex items-center gap-1"><iconify-icon icon="solar:user-circle-linear" class="text-xs"></iconify-icon>${escapeHtml(p.author)}</span>
+            <span>${timeAgo(p.createdAt)}</span>
+            <span class="flex items-center gap-1"><iconify-icon icon="solar:chat-round-dots-linear" class="text-xs"></iconify-icon>${p.commentCount||0} 回复</span>
+            <span class="sm:hidden flex items-center gap-1"><iconify-icon icon="solar:like-linear" class="text-xs"></iconify-icon>${p.likes||0}</span>
+          </div>
+        </div>
+        <iconify-icon icon="solar:arrow-right-linear" class="text-white/10 group-hover:text-white/30 group-hover:translate-x-0.5 transition-all text-sm mt-3 flex-shrink-0"></iconify-icon>
+      </div>
+    </div>`;
+  }).join('');
+  updateStats();
+}
+
+function updateStats() {
+  const total = postsCache.length;
+  const replies = postsCache.reduce((s, p) => s + (p.commentCount || 0), 0);
+  const likes = postsCache.reduce((s, p) => s + (p.likes || 0), 0);
+  animateNum('statPosts', total);
+  animateNum('statReplies', replies);
+  animateNum('statLikes', likes);
+}
+
+function animateNum(id, target) {
+  const el = document.getElementById(id);
+  const start = parseInt(el.textContent) || 0;
+  if (start === target) return;
+  const t0 = performance.now();
+  (function f(now) {
+    const p = Math.min((now - t0) / 500, 1);
+    el.textContent = Math.round(start + (target - start) * (1 - Math.pow(1 - p, 4)));
+    if (p < 1) requestAnimationFrame(f);
+  })(t0);
+}
+
+// ========== Post Detail ==========
+async function openPost(num) {
+  currentPostId = num;
+  document.getElementById('homeView').classList.add('hidden');
+  document.getElementById('postView').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  const detail = document.getElementById('postDetail');
+  detail.innerHTML = '<div class="space-y-2"><div class="skeleton h-40 rounded-2xl"></div><div class="skeleton h-20 rounded-xl"></div><div class="skeleton h-20 rounded-xl"></div></div>';
+
+  try {
+    let post = Cache.getDetail(num);
+    let replies = null;
+    if (post) {
+      replies = post.replies;
+    } else {
+      const [postData, repliesData] = await Promise.all([API.getPost(num), API.getReplies(num)]);
+      post = postData;
+      replies = repliesData;
+      Cache.setDetail(num, { ...postData, replies: repliesData });
+    }
+    renderPostDetail(post, replies);
+  } catch (e) {
+    handleApiError(e);
+  }
+}
+
+function renderPostDetail(post, replies) {
+  const cat = CAT_MAP[post.category] || CAT_MAP.tech;
+  const me = getUser().nickname;
+  const liked = post.likedBy && post.likedBy.includes(me);
+  const detail = document.getElementById('postDetail');
+
+  detail.innerHTML = `<div class="anim-in">
+    <div class="glass rounded-2xl p-6 md:p-8 mb-4">
+      <div class="flex items-center gap-2 mb-4 flex-wrap">
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium" style="background:${cat.color}15;color:${cat.color};border:1px solid ${cat.color}25"><iconify-icon icon="${cat.icon}" class="text-[10px]"></iconify-icon>${cat.label}</span>
+        ${(post.tags||[]).map(t => `<span class="tag-chip px-1.5 py-0.5 rounded text-[10px]">${escapeHtml(t)}</span>`).join('')}
+      </div>
+      <h1 class="font-space font-semibold text-xl md:text-2xl lg:text-3xl tracking-tight leading-tight mb-4">${escapeHtml(post.title)}</h1>
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center border border-white/10 bg-white/5"><iconify-icon icon="solar:user-bold" class="text-white/40 text-xs"></iconify-icon></div>
+        <div><div class="text-xs font-medium text-white/70">${escapeHtml(post.author)}</div><div class="text-[10px] text-white/25">${post.authorBio ? escapeHtml(post.authorBio)+' · ':''}${timeAgo(post.createdAt)}</div></div>
+      </div>
+      <div class="text-sm text-white/60 leading-relaxed whitespace-pre-wrap border-t border-white/[0.04] pt-6">${formatContent(post.content)}</div>
+      <div class="flex items-center gap-4 mt-6 pt-4 border-t border-white/[0.04]">
+        <button onclick="toggleLikeDetail(${post.number})" id="likeBtn_${post.number}" class="like-btn ${liked?'liked':''} flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-white/5 transition-all text-xs ${liked?'text-pink-400':'text-white/30'}"><iconify-icon icon="solar:like-bold" class="text-sm"></iconify-icon><span>${post.likes||0} 赞</span></button>
+        <span class="flex items-center gap-1.5 text-xs text-white/20"><iconify-icon icon="solar:chat-round-dots-linear" class="text-sm"></iconify-icon>${replies?.length||0} 回复</span>
+        <button onclick="deletePost(${post.number})" class="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-red-400/5 transition-all text-xs text-white/15 hover:text-red-400/60"><iconify-icon icon="solar:trash-bin-trash-linear" class="text-sm"></iconify-icon>删除</button>
+      </div>
+    </div>
+    <div class="mb-4">
+      <h3 class="text-xs font-semibold uppercase tracking-wider text-white/30 mb-3 px-1">回复 (${replies?.length||0})</h3>
+      ${replies && replies.length > 0 ? replies.map((r, i) => {
+        const rLiked = r.likedBy && r.likedBy.includes(me);
+        return `<div class="reply-card glass rounded-xl px-5 py-4 mb-2 ml-2" style="animation:fadeInUp .5s cubic-bezier(.16,1,.3,1) ${i*.06}s forwards;opacity:0">
+          <div class="flex items-center gap-2 mb-2">
+            <div class="w-6 h-6 rounded-full flex items-center justify-center border border-white/10 bg-white/5"><iconify-icon icon="solar:user-bold" class="text-white/30 text-[10px]"></iconify-icon></div>
+            <span class="text-xs font-medium text-white/60">${escapeHtml(r.author)}</span><span class="text-[10px] text-white/15">${timeAgo(r.createdAt)}</span>
+          </div>
+          <div class="text-sm text-white/50 leading-relaxed whitespace-pre-wrap pl-8">${formatContent(r.content)}</div>
+          <div class="pl-8 mt-2">
+            <button onclick="toggleReplyLike(${post.number},${r.commentId},this)" class="like-btn ${rLiked?'liked':''} flex items-center gap-1 text-[10px] ${rLiked?'text-pink-400':'text-white/15'} hover:text-pink-400/60 transition-colors"><iconify-icon icon="solar:like-bold" class="text-xs"></iconify-icon><span>${r.likes||0}</span></button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="text-center py-8 text-white/15 text-xs">暂无回复，来说两句吧</div>'}
+    </div>
+    <div class="glass rounded-2xl p-5 md:p-6">
+      <div class="flex items-center gap-2 mb-3"><iconify-icon icon="solar:arrow-up-bold" class="text-white/20 text-sm"></iconify-icon><span class="text-xs font-medium text-white/30">写下你的回复</span></div>
+      <textarea id="replyContent" rows="3" placeholder="输入回复内容..." class="input-field w-full rounded-xl px-4 py-3 text-sm text-white placeholder-white/20 resize-none leading-relaxed"></textarea>
+      <div class="flex justify-end mt-3"><button onclick="submitReply(${post.number})" id="replyBtn" class="btn-glow px-5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5"><iconify-icon icon="solar:arrow-up-bold" class="text-sm"></iconify-icon>发送回复</button></div>
+    </div>
+  </div>`;
+}
+
+// ========== Actions ==========
+function showHome() {
+  document.getElementById('homeView').classList.remove('hidden');
+  document.getElementById('postView').classList.add('hidden');
+  currentPostId = null;
+  loadAndRenderPosts();
+}
+
+async function toggleLike(num) {
+  const post = postsCache.find(p => p.number === num);
+  if (!post) return;
+  const me = getUser().nickname;
+  if (!post.likedBy) post.likedBy = [];
+  const idx = post.likedBy.indexOf(me);
+  if (idx === -1) { post.likedBy.push(me); post.likes = (post.likes||0)+1; }
+  else { post.likedBy.splice(idx, 1); post.likes = Math.max(0, (post.likes||0)-1); }
+  renderPostsList();
+  try { await API.updatePost(num, post); Cache.clearPosts(); }
+  catch (e) { /* silent, optimistic update */ }
+}
+
+async function toggleLikeDetail(num) {
+  const cached = Cache.getDetail(num);
+  const post = cached || postsCache.find(p => p.number === num);
+  if (!post) return;
+  const me = getUser().nickname;
+  if (!post.likedBy) post.likedBy = [];
+  const idx = post.likedBy.indexOf(me);
+  if (idx === -1) { post.likedBy.push(me); post.likes = (post.likes||0)+1; }
+  else { post.likedBy.splice(idx, 1); post.likes = Math.max(0, (post.likes||0)-1); }
+  // Update the like button UI directly
+  const btn = document.getElementById(`likeBtn_${num}`);
+  if (btn) {
+    const liked = post.likedBy.includes(me);
+    btn.className = `like-btn ${liked?'liked':''} flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-white/5 transition-all text-xs ${liked?'text-pink-400':'text-white/30'}`;
+    btn.innerHTML = `<iconify-icon icon="solar:like-bold" class="text-sm"></iconify-icon><span>${post.likes} 赞</span>`;
+  }
+  // Also update list cache
+  const lp = postsCache.find(p => p.number === num);
+  if (lp) { lp.likes = post.likes; lp.likedBy = post.likedBy; }
+  try { await API.updatePost(num, post); Cache.clearDetail(num); Cache.clearPosts(); }
+  catch (e) { /* silent */ }
+}
+
+async function toggleReplyLike(issueNum, commentId, btnEl) {
+  const cached = Cache.getDetail(issueNum);
+  if (!cached || !cached.replies) return;
+  const reply = cached.replies.find(r => r.commentId === commentId);
+  if (!reply) return;
+  const me = getUser().nickname;
+  if (!reply.likedBy) reply.likedBy = [];
+  const idx = reply.likedBy.indexOf(me);
+  if (idx === -1) { reply.likedBy.push(me); reply.likes = (reply.likes||0)+1; }
+  else { reply.likedBy.splice(idx, 1); reply.likes = Math.max(0, (reply.likes||0)-1); }
+  const liked = reply.likedBy.includes(me);
+  if (btnEl) {
+    btnEl.className = `like-btn ${liked?'liked':''} flex items-center gap-1 text-[10px] ${liked?'text-pink-400':'text-white/15'} hover:text-pink-400/60 transition-colors`;
+    btnEl.innerHTML = `<iconify-icon icon="solar:like-bold" class="text-xs"></iconify-icon><span>${reply.likes}</span>`;
+  }
+  try { await API.updateReply(commentId, reply); }
+  catch (e) { /* silent */ }
+}
+
+async function submitPost() {
+  const title = document.getElementById('postTitle').value.trim();
+  const content = document.getElementById('postContent').value.trim();
+  const category = document.getElementById('postCategory').value;
+  const tagsStr = document.getElementById('postTags').value.trim();
+  const user = getUser();
+  if (!title) { showToast('请输入标题', 'error'); return; }
+  if (!content) { showToast('请输入内容', 'error'); return; }
+  const tags = tagsStr ? tagsStr.split(/[,，]/).map(t => t.trim()).filter(Boolean) : [];
+
+  const btn = document.getElementById('submitPostBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<iconify-icon icon="solar:refresh-circle-bold" class="text-sm spin-slow"></iconify-icon> 发布中...';
+
+  try {
+    const post = { title, content, category, tags, author: user.nickname, authorBio: user.bio, createdAt: Date.now() };
+    await API.createPost(post);
+    Cache.clearPosts();
+    document.getElementById('postTitle').value = '';
+    document.getElementById('postContent').value = '';
+    document.getElementById('postTags').value = '';
+    document.getElementById('charCount').textContent = '0 字';
+    closeNewPost();
+    showToast('发布成功！', 'success');
+    if (currentPostId) showHome();
+    else loadAndRenderPosts();
+  } catch (e) {
+    handleApiError(e);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<iconify-icon icon="solar:arrow-up-bold" class="text-sm"></iconify-icon> 发布话题';
+  }
+}
+
+async function submitReply(issueNum) {
+  const content = document.getElementById('replyContent').value.trim();
+  const user = getUser();
+  if (!content) { showToast('请输入回复内容', 'error'); return; }
+
+  const btn = document.getElementById('replyBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<iconify-icon icon="solar:refresh-circle-bold" class="text-sm spin-slow"></iconify-icon> 发送中...';
+
+  try {
+    await API.createReply(issueNum, { content, author: user.nickname, createdAt: Date.now() });
+    Cache.clearDetail(issueNum);
+    Cache.clearPosts();
+    showToast('回复成功', 'success');
+    openPost(issueNum); // reload
+  } catch (e) {
+    handleApiError(e);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<iconify-icon icon="solar:arrow-up-bold" class="text-sm"></iconify-icon> 发送回复';
+  }
+}
+
+async function deletePost(num) {
+  try {
+    await API.closePost(num);
+    Cache.clearPosts();
+    Cache.clearDetail(num);
+    showToast('帖子已删除', 'success');
+    showHome();
+  } catch (e) {
+    handleApiError(e);
+  }
+}
+
+function filterCategory(cat) {
+  currentCategory = cat;
+  document.querySelectorAll('.category-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
+  if (currentPostId) showHome();
+  else renderPostsList();
+}
+
+function handleSearch() { renderPostsList(); }
+
+async function refreshPosts() {
+  Cache.clearAll();
+  if (currentPostId) openPost(currentPostId);
+  else loadAndRenderPosts();
+  showToast('已刷新', 'info');
+}
+
+// ========== Modals ==========
+function openNewPost() { document.getElementById('newPostModal').classList.remove('hidden'); document.getElementById('postTitle').focus(); document.body.style.overflow = 'hidden'; }
+function closeNewPost() { document.getElementById('newPostModal').classList.add('hidden'); document.body.style.overflow = ''; }
+
+function openSettings() {
+  const u = getUser();
+  document.getElementById('setNickname').value = u.nickname;
+  document.getElementById('setBio').value = u.bio || '';
+  document.getElementById('settingsModal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); document.body.style.overflow = ''; }
+
+function saveSettings() {
+  const nickname = document.getElementById('setNickname').value.trim() || '匿名用户';
+  const bio = document.getElementById('setBio').value.trim();
+  saveUser({ nickname, bio });
+  updateUserAvatar();
+  closeSettings();
+  showToast('设置已保存', 'success');
+}
+
+// ========== Error Handler ==========
+function handleApiError(e) {
+  const msgs = {
+    TOKEN_INVALID: 'Token 无效，请在设置中重新配置',
+    NOT_FOUND: '资源不存在',
+    RATE_LIMIT: 'API 请求过于频繁，请稍后重试',
+    FORBIDDEN: '没有权限，请检查 Token',
+  };
+  showToast(msgs[e.message] || `操作失败：${e.message}`, 'error');
+  if (e.message === 'TOKEN_INVALID') {
+    disconnectGithub();
+  }
+}
+
+// ========== Keyboard ==========
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeNewPost(); closeSettings(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    if (!document.getElementById('newPostModal').classList.contains('hidden')) submitPost();
+  }
+});
+
+// ========== Init ==========
+(function init() {
+  if (API.loadConfig()) {
+    // Auto-fill setup form in case user needs to reconfigure
+    document.getElementById('cfgOwner').value = API.config.owner || '';
+    document.getElementById('cfgRepo').value = API.config.repo || '';
+    document.getElementById('cfgToken').value = API.config.token || '';
+    // Try to enter forum directly (validate on first API call)
+    enterForum();
+  }
+})();
+</script>
+</body>
+</html>
